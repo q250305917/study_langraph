@@ -1,0 +1,142 @@
+# 覆盖率配置文件
+
+[run]
+# 源代码目录
+source = src
+
+# 包含的文件模式
+include = 
+    src/*
+    tests/*
+
+# 排除的文件模式
+omit = 
+    */tests/*
+    */test_*
+    */__pycache__/*
+    */venv/*
+    */env/*
+    */migrations/*
+    */settings/*
+    */config/*
+    setup.py
+    manage.py
+    */wsgi.py
+    */asgi.py
+    */.tox/*
+    */build/*
+    */dist/*
+    */docs/*
+    */htmlcov/*
+    */node_modules/*
+    */.git/*
+    */.pytest_cache/*
+    */conftest.py
+
+# 分支覆盖
+branch = True
+
+# 并行模式
+parallel = True
+
+# 数据文件
+data_file = .coverage
+
+# 插件
+plugins = 
+    coverage_conditional_plugin
+
+[report]
+# 排除行
+exclude_lines =
+    # 标准排除
+    pragma: no cover
+    def __repr__
+    if self.debug:
+    if settings.DEBUG
+    raise AssertionError
+    raise NotImplementedError
+    if 0:
+    if __name__ == .__main__.:
+    class .*\bProtocol\):
+    @(abc\.)?abstractmethod
+    
+    # 类型检查
+    if TYPE_CHECKING:
+    if typing.TYPE_CHECKING:
+    
+    # 调试代码
+    logger.debug
+    print\(
+    pprint\(
+    
+    # 异常处理
+    except ImportError:
+    except ModuleNotFoundError:
+    
+    # 平台特定代码
+    if sys.platform
+    if platform.system
+    
+    # 版本检查
+    if sys.version_info
+    
+    # 测试相关
+    if __debug__:
+    assert False
+    
+# 忽略错误
+ignore_errors = True
+
+# 跳过覆盖的文件
+skip_covered = False
+
+# 跳过空文件
+skip_empty = True
+
+# 显示缺失行
+show_missing = True
+
+# 排序
+sort = Cover
+
+# 精度
+precision = 2
+
+# 失败阈值
+fail_under = 80
+
+[html]
+# HTML报告目录
+directory = htmlcov
+
+# 额外的CSS
+extra_css = htmlcov/extra.css
+
+# 标题
+title = 智能文档问答系统 - 测试覆盖率报告
+
+# 显示上下文
+show_contexts = True
+
+[xml]
+# XML报告文件
+output = coverage.xml
+
+[json]
+# JSON报告文件
+output = coverage.json
+
+# 美化输出
+pretty_print = True
+
+# 显示上下文
+show_contexts = True
+
+[paths]
+# 路径映射（用于CI/CD环境）
+source =
+    src/
+    /app/src/
+    /home/runner/work/*/src/
+    C:\\Users\\*\\src\\

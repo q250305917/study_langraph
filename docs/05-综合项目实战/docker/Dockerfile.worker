@@ -1,0 +1,177 @@
+# Dockerfile for Worker Service
+# 智能文档问答系统 - 后台任务工作器容器化配置
+
+# ============================================================================
+# 多阶段构建配置
+# ============================================================================
+
+# 基础镜像阶段
+FROM python:3.11-slim as base
+
+# 设置构建参数
+ARG PYTHON_VERSION=3.11
+ARG APP_USER=worker
+ARG APP_UID=1001
+ARG APP_GID=1001
+
+# 设置环境变量
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    POETRY_NO_INTERACTION=1 \
+    POETRY_VENV_IN_PROJECT=1 \
+    POETRY_CACHE_DIR=/tmp/poetry_cache \
+    C_FORCE_ROOT=1
+
+# 设置工作目录
+WORKDIR /app
+
+# 安装系统依赖
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    curl \
+    git \
+    libpq-dev \
+    libffi-dev \
+    libssl-dev \
+    pkg-config \
+    ffmpeg \
+    libsm6 \
+    libxext6 \
+    libfontconfig1 \
+    libxrender1 \
+    libgl1-mesa-glx \
+    && rm -rf /var/lib/apt/lists/*
+
+# 创建工作器用户
+RUN groupadd -g ${APP_GID} ${APP_USER} && \
+    useradd -u ${APP_UID} -g ${APP_GID} -m -s /bin/bash ${APP_USER}
+
+# 安装Poetry
+RUN pip install poetry==1.7.1
+
+# ============================================================================
+# 依赖安装阶段
+# ============================================================================
+
+FROM base as dependencies
+
+# 复制依赖文件
+COPY pyproject.toml poetry.lock* ./
+
+# 安装Python依赖（包括Celery相关）
+RUN poetry install --only=main --no-root && rm -rf $POETRY_CACHE_DIR
+
+# 安装额外的工作器依赖
+RUN pip install \
+    celery[redis]==5.3.4 \
+    flower==2.0.1 \
+    watchdog==3.0.0
+
+# ============================================================================
+# 开发环境阶段
+# ============================================================================
+
+FROM dependencies as development
+
+# 安装开发依赖
+RUN poetry install --no-root && rm -rf $POETRY_CACHE_DIR
+
+# 复制源代码
+COPY --chown=${APP_USER}:${APP_USER} . .
+
+# 创建必要目录
+RUN mkdir -p logs data config reports celery && \
+    chown -R ${APP_USER}:${APP_USER} logs data config reports celery
+
+# 切换到工作器用户
+USER ${APP_USER}
+
+# 健康检查
+HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
+    CMD celery -A src.core.celery_app inspect ping || exit 1
+
+# 启动命令
+CMD ["poetry", "run", "celery", "-A", "src.core.celery_app", "worker", "--loglevel=info", "--concurrency=4"]
+
+# ============================================================================
+# 生产环境阶段
+# ============================================================================
+
+FROM dependencies as production
+
+# 复制源代码
+COPY --chown=${APP_USER}:${APP_USER} src/ ./src/
+COPY --chown=${APP_USER}:${APP_USER} scripts/ ./scripts/
+
+# 创建必要目录
+RUN mkdir -p logs data config reports celery && \
+    chown -R ${APP_USER}:${APP_USER} logs data config reports celery
+
+# 切换到工作器用户
+USER ${APP_USER}
+
+# 健康检查
+HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
+    CMD celery -A src.core.celery_app inspect ping || exit 1
+
+# 启动脚本
+COPY --chown=${APP_USER}:${APP_USER} docker/entrypoint-worker.sh ./entrypoint.sh
+RUN chmod +x ./entrypoint.sh
+
+# 启动命令
+CMD ["./entrypoint.sh"]
+
+# ============================================================================
+# 调度器阶段
+# ============================================================================
+
+FROM production as scheduler
+
+# 启动脚本
+COPY --chown=${APP_USER}:${APP_USER} docker/entrypoint-scheduler.sh ./entrypoint-scheduler.sh
+RUN chmod +x ./entrypoint-scheduler.sh
+
+# 健康检查（调度器特定）
+HEALTHCHECK --interval=60s --timeout=10s --start-period=10s --retries=3 \
+    CMD celery -A src.core.celery_app inspect scheduled || exit 1
+
+# 启动命令
+CMD ["./entrypoint-scheduler.sh"]
+
+# ============================================================================
+# 监控阶段（Flower）
+# ============================================================================
+
+FROM production as flower
+
+# 暴露Flower端口
+EXPOSE 5555
+
+# 健康检查
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:5555/api/workers || exit 1
+
+# 启动脚本
+COPY --chown=${APP_USER}:${APP_USER} docker/entrypoint-flower.sh ./entrypoint-flower.sh
+RUN chmod +x ./entrypoint-flower.sh
+
+# 启动命令
+CMD ["./entrypoint-flower.sh"]
+
+# ============================================================================
+# 构建信息
+# ============================================================================
+
+# 添加构建标签
+LABEL maintainer="Intelligent QA System Team" \
+      version="1.0.0" \
+      description="Worker Service for Intelligent Document QA System" \
+      org.opencontainers.image.title="Intelligent QA Worker" \
+      org.opencontainers.image.description="Celery-based worker service for background tasks" \
+      org.opencontainers.image.version="1.0.0" \
+      org.opencontainers.image.vendor="Intelligent QA System" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.source="https://github.com/your-org/intelligent-qa-system" \
+      org.opencontainers.image.documentation="https://docs.intelligent-qa.com"

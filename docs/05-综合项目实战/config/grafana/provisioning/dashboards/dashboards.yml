@@ -1,0 +1,56 @@
+# Grafana仪表板自动配置文件
+# 作者: Assistant
+# 创建时间: 2024
+# 描述: 自动加载仪表板配置
+
+apiVersion: 1
+
+# 仪表板提供者配置
+providers:
+  # 应用监控仪表板
+  - name: 'LangChain应用监控'
+    orgId: 1
+    folder: 'LangChain'
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 10
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/provisioning/dashboards
+      foldersFromFilesStructure: true
+
+  # 系统监控仪表板
+  - name: '系统监控'
+    orgId: 1
+    folder: '系统'
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 10
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/provisioning/dashboards/system
+      foldersFromFilesStructure: true
+
+  # 业务监控仪表板
+  - name: '业务监控'
+    orgId: 1
+    folder: '业务'
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 10
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/provisioning/dashboards/business
+      foldersFromFilesStructure: true
+
+  # 告警仪表板
+  - name: '告警监控'
+    orgId: 1
+    folder: '告警'
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 10
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/provisioning/dashboards/alerts
+      foldersFromFilesStructure: true

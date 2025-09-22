@@ -1,0 +1,31 @@
+# LangGraph工作流编排演示依赖包
+# 安装命令: pip install -r requirements.txt
+
+# 核心依赖
+langgraph>=0.0.40
+langchain>=0.1.0
+langchain-openai>=0.0.5
+langchain-community>=0.0.10
+
+# 数据处理
+pandas>=2.0.0
+numpy>=1.24.0
+
+# 异步支持
+aiohttp>=3.8.0
+aiofiles>=23.0.0
+
+# 工具集成
+requests>=2.31.0
+python-dotenv>=1.0.0
+
+# 开发和调试
+ipython>=8.0.0
+jupyter>=1.0.0
+
+# 可选依赖（根据需要安装）
+# streamlit>=1.28.0  # 用于Web界面
+# fastapi>=0.104.0   # 用于API服务
+# uvicorn>=0.24.0    # ASGI服务器
+# redis>=5.0.0       # 状态持久化
+# sqlalchemy>=2.0.0  # 数据库ORM

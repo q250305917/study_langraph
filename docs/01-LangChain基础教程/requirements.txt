@@ -1,0 +1,52 @@
+# LangChain基础教程依赖包
+# 安装命令: pip install -r requirements.txt
+
+# 核心LangChain包
+langchain>=0.1.0
+langchain-openai>=0.0.5
+langchain-community>=0.0.10
+
+# OpenAI API
+openai>=1.0.0
+
+# 向量数据库
+chromadb>=0.4.0
+faiss-cpu>=1.7.0
+
+# 文档处理
+pypdf2>=3.0.0
+python-docx>=0.8.11
+
+# 数据处理
+numpy>=1.24.0
+pandas>=2.0.0
+
+# Web相关
+requests>=2.28.0
+beautifulsoup4>=4.11.0
+
+# 搜索工具
+duckduckgo-search>=3.8.0
+wikipediaapi>=0.6.0
+
+# 数据验证
+pydantic>=2.0.0
+
+# 实用工具
+python-dotenv>=1.0.0
+tqdm>=4.64.0
+
+# 可选：Jupyter支持
+# jupyter>=1.0.0
+# ipykernel>=6.0.0
+
+# 可选：其他LLM提供商
+# anthropic>=0.3.0
+# google-generativeai>=0.3.0
+# huggingface-hub>=0.16.0
+# transformers>=4.30.0
+
+# 可选：高级功能
+# streamlit>=1.28.0  # 用于Web界面
+# gradio>=3.40.0     # 用于快速原型
+# plotly>=5.15.0     # 用于数据可视化

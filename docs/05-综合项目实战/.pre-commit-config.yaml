@@ -1,0 +1,215 @@
+# Pre-commit hooks configuration
+# 在提交代码前自动运行代码质量检查
+
+repos:
+  # Python代码格式化
+  - repo: https://github.com/psf/black
+    rev: 23.12.1
+    hooks:
+      - id: black
+        language_version: python3
+        args: [--line-length=100]
+        files: \.(py)$
+
+  # 导入排序
+  - repo: https://github.com/pycqa/isort
+    rev: 5.13.2
+    hooks:
+      - id: isort
+        args: [--profile, black, --line-length=100]
+        files: \.(py)$
+
+  # 代码风格检查
+  - repo: https://github.com/pycqa/flake8
+    rev: 7.0.0
+    hooks:
+      - id: flake8
+        args: [--max-line-length=100, --ignore=E203,W503,E501]
+        files: \.(py)$
+        additional_dependencies:
+          - flake8-docstrings
+          - flake8-import-order
+          - flake8-bugbear
+          - flake8-comprehensions
+          - flake8-simplify
+
+  # 类型检查
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v1.8.0
+    hooks:
+      - id: mypy
+        args: [--ignore-missing-imports, --no-strict-optional]
+        files: ^src/
+        additional_dependencies:
+          - types-requests
+          - types-redis
+          - types-PyYAML
+          - types-python-dateutil
+
+  # 安全检查
+  - repo: https://github.com/pycqa/bandit
+    rev: 1.7.5
+    hooks:
+      - id: bandit
+        args: [-r, src, -f, json, -o, bandit-report.json]
+        files: ^src/
+
+  # 通用hooks
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.5.0
+    hooks:
+      # 文件格式检查
+      - id: trailing-whitespace
+        exclude: \.md$
+      - id: end-of-file-fixer
+        exclude: \.md$
+      - id: check-yaml
+        args: [--allow-multiple-documents]
+      - id: check-json
+      - id: check-toml
+      - id: check-xml
+      - id: check-merge-conflict
+      - id: check-case-conflict
+      - id: check-symlinks
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+      
+      # Python特定检查
+      - id: check-ast
+      - id: check-builtin-literals
+      - id: check-docstring-first
+      - id: debug-statements
+      - id: name-tests-test
+        args: [--pytest-test-first]
+      - id: requirements-txt-fixer
+      
+      # 大文件检查
+      - id: check-added-large-files
+        args: [--maxkb=1000]
+      
+      # 私有密钥检查
+      - id: detect-private-key
+      
+      # AWS凭证检查
+      - id: detect-aws-credentials
+        args: [--allow-missing-credentials]
+
+  # 文档检查
+  - repo: https://github.com/pycqa/pydocstyle
+    rev: 6.3.0
+    hooks:
+      - id: pydocstyle
+        args: [--convention=google]
+        files: ^src/
+
+  # Jupyter Notebook清理
+  - repo: https://github.com/nbQA-dev/nbQA
+    rev: 1.7.1
+    hooks:
+      - id: nbqa-black
+        additional_dependencies: [black==23.12.1]
+      - id: nbqa-isort
+        additional_dependencies: [isort==5.13.2]
+      - id: nbqa-flake8
+        additional_dependencies: [flake8==7.0.0]
+
+  # 依赖安全检查
+  - repo: https://github.com/Lucas-C/pre-commit-hooks-safety
+    rev: v1.3.2
+    hooks:
+      - id: python-safety-dependencies-check
+        files: requirements.*\.txt$
+
+  # 提交消息检查
+  - repo: https://github.com/commitizen-tools/commitizen
+    rev: v3.13.0
+    hooks:
+      - id: commitizen
+        stages: [commit-msg]
+
+  # 密码和敏感信息检查
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.4.0
+    hooks:
+      - id: detect-secrets
+        args: [--baseline, .secrets.baseline]
+        exclude: .*\.lock$|package-lock\.json$
+
+  # Shell脚本检查
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.9.0.6
+    hooks:
+      - id: shellcheck
+        files: \.(sh|bash)$
+
+  # Dockerfile检查
+  - repo: https://github.com/hadolint/hadolint
+    rev: v2.12.0
+    hooks:
+      - id: hadolint-docker
+        files: Dockerfile.*
+
+  # YAML格式化
+  - repo: https://github.com/pre-commit/mirrors-prettier
+    rev: v4.0.0-alpha.8
+    hooks:
+      - id: prettier
+        files: \.(yaml|yml|json|md)$
+        exclude: ^\.github/
+
+  # 本地自定义hooks
+  - repo: local
+    hooks:
+      # 运行快速测试
+      - id: pytest-check
+        name: pytest-check
+        entry: python test.py quick
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+      
+      # 检查测试覆盖率
+      - id: coverage-check
+        name: coverage-check
+        entry: bash -c 'python test.py coverage && coverage report --fail-under=80'
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+      
+      # 检查requirements.txt是否更新
+      - id: requirements-check
+        name: requirements-check
+        entry: bash -c 'pip freeze | grep -v "^-e" > requirements-freeze.txt && diff requirements.txt requirements-freeze.txt || echo "Warning: requirements.txt may be outdated"'
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+      
+      # 检查版本号
+      - id: version-check
+        name: version-check
+        entry: python -c "import src; print(f'Version: {getattr(src, '__version__', 'unknown')}')"
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+
+# 全局配置
+default_stages: [pre-commit]
+fail_fast: false
+minimum_pre_commit_version: 3.0.0
+
+# CI配置
+ci:
+  autofix_commit_msg: |
+    [pre-commit.ci] auto fixes from pre-commit.com hooks
+    
+    for more information, see https://pre-commit.ci
+  autofix_prs: true
+  autoupdate_branch: ''
+  autoupdate_commit_msg: '[pre-commit.ci] pre-commit autoupdate'
+  autoupdate_schedule: weekly
+  skip: []
+  submodules: false

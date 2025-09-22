@@ -1,0 +1,220 @@
+# Grafana数据源配置文件
+# 作者: Assistant
+# 创建时间: 2024
+# 描述: 配置Prometheus作为Grafana的数据源
+
+apiVersion: 1
+
+# 数据源配置列表
+datasources:
+  # Prometheus数据源
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: true
+    
+    # 基本认证配置（如果需要）
+    basicAuth: false
+    # basicAuthUser: admin
+    # basicAuthPassword: password
+    
+    # HTTP配置
+    httpMethod: POST
+    
+    # JSON数据配置
+    jsonData:
+      # 查询超时时间（秒）
+      timeInterval: "30s"
+      
+      # HTTP超时时间（秒）
+      httpTimeout: 60
+      
+      # 保持连接活跃
+      keepCookies: []
+      
+      # 自定义HTTP头
+      customQueryParameters: ""
+      
+      # 启用范围查询
+      rangeQuery: true
+      
+      # 启用即时查询
+      instantQuery: true
+      
+      # 启用样本查询
+      exemplarQuery: true
+      
+      # 启用规则查询
+      ruleQuery: true
+      
+      # 启用告警查询
+      alertQuery: true
+      
+      # 启用元数据查询
+      metadataQuery: true
+      
+      # 缓存级别
+      cacheLevel: "High"
+      
+      # 增量查询
+      incrementalQuery: true
+      
+      # 禁用指标查找
+      disableMetricsLookup: false
+      
+      # 自定义查询参数
+      customQueryParameters: ""
+      
+      # 启用安全认证
+      tlsAuth: false
+      tlsAuthWithCACert: false
+      tlsSkipVerify: false
+      
+      # 服务器名称
+      serverName: ""
+      
+    # 安全JSON数据（敏感信息）
+    secureJsonData:
+      # TLS客户端证书
+      # tlsClientCert: ""
+      # tlsClientKey: ""
+      # tlsCACert: ""
+      
+      # 基本认证密码
+      # basicAuthPassword: ""
+      
+      # 自定义HTTP头
+      # httpHeaderName1: "value1"
+      pass
+    
+    # 版本号
+    version: 1
+    
+    # 只读模式
+    readOnly: false
+    
+    # 组织ID
+    orgId: 1
+    
+    # 数据库
+    database: ""
+    
+    # 用户
+    user: ""
+    
+    # 密码
+    password: """
+
+  # Loki日志数据源（可选）
+  - name: Loki
+    type: loki
+    access: proxy
+    url: http://loki:3100
+    isDefault: false
+    editable: true
+    
+    jsonData:
+      # 最大行数
+      maxLines: 1000
+      
+      # 超时时间
+      timeout: 60
+      
+      # 启用派生字段
+      derivedFields:
+        - datasourceUid: "prometheus_uid"
+          matcherRegex: "traceID=(\\w+)"
+          name: "TraceID"
+          url: "http://jaeger:16686/trace/${__value.raw}"
+    
+    version: 1
+    readOnly: false
+    orgId: 1
+
+  # Jaeger追踪数据源（可选）
+  - name: Jaeger
+    type: jaeger
+    access: proxy
+    url: http://jaeger:16686
+    isDefault: false
+    editable: true
+    
+    jsonData:
+      # 追踪到日志
+      tracesToLogs:
+        datasourceUid: "loki_uid"
+        tags: ["job", "instance", "pod", "namespace"]
+        mappedTags:
+          - key: "service.name"
+            value: "service"
+        mapTagNamesEnabled: true
+        spanStartTimeShift: "-1h"
+        spanEndTimeShift: "1h"
+        filterByTraceID: true
+        filterBySpanID: false
+      
+      # 追踪到指标
+      tracesToMetrics:
+        datasourceUid: "prometheus_uid"
+        tags:
+          - key: "service.name"
+            value: "service"
+          - key: "job"
+        queries:
+          - name: "Sample query"
+            query: "sum(rate(traces_spanmetrics_latency_bucket{$$__tags}[5m]))"
+      
+      # 节点图
+      nodeGraph:
+        enabled: true
+    
+    version: 1
+    readOnly: false
+    orgId: 1
+
+  # Elasticsearch数据源（可选）
+  - name: Elasticsearch
+    type: elasticsearch
+    access: proxy
+    url: http://elasticsearch:9200
+    isDefault: false
+    editable: true
+    
+    jsonData:
+      # 索引模式
+      index: "logstash-*"
+      
+      # 时间字段
+      timeField: "@timestamp"
+      
+      # ES版本
+      esVersion: "7.10.0"
+      
+      # 最大并发分片请求数
+      maxConcurrentShardRequests: 5
+      
+      # 日志消息字段
+      logMessageField: "message"
+      
+      # 日志级别字段
+      logLevelField: "level"
+      
+      # 间隔
+      interval: "Daily"
+      
+      # 包含冻结索引
+      includeFrozen: false
+      
+      # X-Pack启用
+      xpack: false
+    
+    version: 1
+    readOnly: false
+    orgId: 1
+
+# 删除数据源配置
+deleteDatasources:
+  # - name: "Old Prometheus"
+  #   orgId: 1

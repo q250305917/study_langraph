@@ -1,0 +1,371 @@
+# 智能文档问答系统配置文件
+
+# 应用基础配置
+app:
+  name: "智能文档问答系统"
+  version: "1.0.0"
+  description: "基于LangChain生态系统的企业级文档问答平台"
+  debug: false
+  host: "0.0.0.0"
+  port: 8000
+  workers: 4
+  reload: false
+
+# API配置
+api:
+  prefix: "/api/v1"
+  title: "智能文档问答API"
+  description: "提供文档处理、问答、知识图谱等服务的RESTful API"
+  version: "1.0.0"
+  docs_url: "/docs"
+  redoc_url: "/redoc"
+  openapi_url: "/openapi.json"
+  cors:
+    allow_origins: ["*"]
+    allow_methods: ["*"]
+    allow_headers: ["*"]
+    allow_credentials: true
+
+# 数据库配置
+database:
+  # PostgreSQL主数据库
+  postgres:
+    host: "localhost"
+    port: 5432
+    database: "doc_qa_db"
+    username: "postgres"
+    password: "password"
+    pool_size: 10
+    max_overflow: 20
+    pool_timeout: 30
+    pool_recycle: 3600
+    echo: false
+  
+  # Redis缓存
+  redis:
+    host: "localhost"
+    port: 6379
+    database: 0
+    password: null
+    max_connections: 20
+    socket_timeout: 5
+    socket_connect_timeout: 5
+    retry_on_timeout: true
+
+# 向量数据库配置
+vector_db:
+  # 默认使用Chroma
+  provider: "chroma"  # chroma, pinecone, faiss, weaviate
+  
+  chroma:
+    persist_directory: "./data/chroma"
+    collection_name: "documents"
+    distance_function: "cosine"
+  
+  pinecone:
+    api_key: "${PINECONE_API_KEY}"
+    environment: "us-west1-gcp"
+    index_name: "doc-qa-index"
+    dimension: 1536
+  
+  faiss:
+    index_path: "./data/faiss/index.faiss"
+    dimension: 1536
+    index_type: "IndexFlatIP"
+  
+  weaviate:
+    url: "http://localhost:8080"
+    api_key: "${WEAVIATE_API_KEY}"
+    class_name: "Document"
+
+# AI模型配置
+models:
+  # 主要语言模型
+  llm:
+    provider: "openai"  # openai, anthropic, huggingface
+    model_name: "gpt-4-turbo-preview"
+    temperature: 0.1
+    max_tokens: 2048
+    top_p: 0.9
+    frequency_penalty: 0.0
+    presence_penalty: 0.0
+    timeout: 60
+    max_retries: 3
+  
+  # 嵌入模型
+  embeddings:
+    provider: "openai"  # openai, huggingface, sentence_transformers
+    model_name: "text-embedding-3-large"
+    dimension: 3072
+    batch_size: 100
+    timeout: 30
+    max_retries: 3
+  
+  # 备用模型
+  fallback_llm:
+    provider: "openai"
+    model_name: "gpt-3.5-turbo"
+    temperature: 0.2
+    max_tokens: 1024
+
+# API密钥配置（通过环境变量设置）
+api_keys:
+  openai: "${OPENAI_API_KEY}"
+  anthropic: "${ANTHROPIC_API_KEY}"
+  huggingface: "${HUGGINGFACE_API_KEY}"
+  pinecone: "${PINECONE_API_KEY}"
+  weaviate: "${WEAVIATE_API_KEY}"
+
+# 文档处理配置
+document_processing:
+  # 支持的文件格式
+  supported_formats: ["pdf", "docx", "txt", "md", "html", "pptx", "xlsx"]
+  
+  # 文件大小限制（MB）
+  max_file_size: 50
+  
+  # 分块配置
+  chunking:
+    strategy: "recursive"  # recursive, semantic, fixed
+    chunk_size: 1000
+    chunk_overlap: 200
+    separators: ["\n\n", "\n", "。", "！", "？", ";", ",", " "]
+  
+  # 文本清理
+  text_cleaning:
+    remove_extra_whitespace: true
+    normalize_unicode: true
+    remove_special_chars: false
+    min_chunk_length: 50
+
+# 检索配置
+retrieval:
+  # 检索策略
+  strategy: "hybrid"  # vector, keyword, hybrid
+  
+  # 向量检索
+  vector_search:
+    top_k: 10
+    score_threshold: 0.7
+    search_type: "similarity"  # similarity, mmr
+    mmr_diversity_score: 0.5
+  
+  # 关键词检索
+  keyword_search:
+    top_k: 5
+    min_score: 0.1
+  
+  # 混合检索权重
+  hybrid_weights:
+    vector: 0.7
+    keyword: 0.3
+
+# 问答配置
+qa:
+  # 答案生成
+  generation:
+    max_context_length: 4000
+    include_sources: true
+    max_sources: 3
+    confidence_threshold: 0.6
+  
+  # 多轮对话
+  conversation:
+    max_history: 10
+    context_window: 8000
+    memory_type: "buffer"  # buffer, summary, kg
+  
+  # 答案评估
+  evaluation:
+    enable_scoring: true
+    relevance_threshold: 0.7
+    factuality_check: false
+
+# 知识图谱配置
+knowledge_graph:
+  # 实体识别
+  entity_extraction:
+    model: "spacy"  # spacy, transformers
+    confidence_threshold: 0.8
+    entity_types: ["PERSON", "ORG", "GPE", "PRODUCT", "EVENT"]
+  
+  # 关系抽取
+  relation_extraction:
+    model: "openai"
+    max_relations_per_chunk: 5
+    confidence_threshold: 0.7
+  
+  # 图数据库
+  graph_db:
+    provider: "networkx"  # networkx, neo4j
+    neo4j:
+      uri: "bolt://localhost:7687"
+      username: "neo4j"
+      password: "password"
+
+# 缓存配置
+cache:
+  # 查询结果缓存
+  query_cache:
+    enabled: true
+    ttl: 3600  # 1小时
+    max_size: 1000
+  
+  # 向量缓存
+  vector_cache:
+    enabled: true
+    ttl: 86400  # 24小时
+    max_size: 10000
+  
+  # 文档缓存
+  document_cache:
+    enabled: true
+    ttl: 7200  # 2小时
+    max_size: 500
+
+# 任务队列配置
+task_queue:
+  broker: "redis"  # redis, rabbitmq
+  backend: "redis"
+  
+  redis:
+    host: "localhost"
+    port: 6379
+    database: 1
+  
+  rabbitmq:
+    host: "localhost"
+    port: 5672
+    username: "guest"
+    password: "guest"
+    virtual_host: "/"
+
+# 监控配置
+monitoring:
+  # Prometheus指标
+  prometheus:
+    enabled: true
+    port: 9090
+    path: "/metrics"
+  
+  # 健康检查
+  health_check:
+    enabled: true
+    path: "/health"
+    interval: 30
+  
+  # 性能追踪
+  tracing:
+    enabled: false
+    jaeger_endpoint: "http://localhost:14268/api/traces"
+
+# 日志配置
+logging:
+  level: "INFO"
+  format: "json"  # json, text
+  
+  # 文件日志
+  file:
+    enabled: true
+    path: "./logs/app.log"
+    max_size: "100MB"
+    backup_count: 5
+    rotation: "daily"
+  
+  # 控制台日志
+  console:
+    enabled: true
+    colorize: true
+  
+  # 结构化日志字段
+  fields:
+    service: "doc-qa-system"
+    version: "1.0.0"
+    environment: "${ENVIRONMENT:development}"
+
+# 安全配置
+security:
+  # JWT认证
+  jwt:
+    secret_key: "${JWT_SECRET_KEY}"
+    algorithm: "HS256"
+    access_token_expire_minutes: 30
+    refresh_token_expire_days: 7
+  
+  # API限流
+  rate_limiting:
+    enabled: true
+    requests_per_minute: 60
+    burst_size: 10
+  
+  # CORS配置
+  cors:
+    allow_origins: ["http://localhost:3000", "http://localhost:8501"]
+    allow_credentials: true
+    max_age: 86400
+
+# 文件存储配置
+storage:
+  # 本地存储
+  local:
+    upload_path: "./data/uploads"
+    processed_path: "./data/processed"
+    temp_path: "./data/temp"
+  
+  # 对象存储（可选）
+  s3:
+    enabled: false
+    bucket: "doc-qa-bucket"
+    region: "us-west-2"
+    access_key: "${AWS_ACCESS_KEY_ID}"
+    secret_key: "${AWS_SECRET_ACCESS_KEY}"
+  
+  # MinIO（本地对象存储）
+  minio:
+    enabled: false
+    endpoint: "localhost:9000"
+    access_key: "minioadmin"
+    secret_key: "minioadmin"
+    bucket: "documents"
+    secure: false
+
+# 开发配置
+development:
+  # 自动重载
+  auto_reload: true
+  
+  # 调试模式
+  debug: true
+  
+  # 测试数据
+  load_sample_data: true
+  sample_data_path: "./data/samples"
+  
+  # 性能分析
+  profiling:
+    enabled: false
+    output_path: "./profiling"
+
+# 生产配置
+production:
+  # 性能优化
+  workers: 4
+  worker_class: "uvicorn.workers.UvicornWorker"
+  max_requests: 1000
+  max_requests_jitter: 100
+  preload_app: true
+  
+  # 安全加固
+  security_headers: true
+  hide_server_header: true
+  
+  # 资源限制
+  memory_limit: "2GB"
+  cpu_limit: "2"
+  
+  # 备份配置
+  backup:
+    enabled: true
+    schedule: "0 2 * * *"  # 每天凌晨2点
+    retention_days: 30
+    storage_path: "./backups"

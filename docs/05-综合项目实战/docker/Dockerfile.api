@@ -1,0 +1,161 @@
+# Dockerfile for API Service
+# 智能文档问答系统 - API服务容器化配置
+
+# ============================================================================
+# 多阶段构建配置
+# ============================================================================
+
+# 基础镜像阶段
+FROM python:3.11-slim as base
+
+# 设置构建参数
+ARG PYTHON_VERSION=3.11
+ARG APP_USER=appuser
+ARG APP_UID=1000
+ARG APP_GID=1000
+
+# 设置环境变量
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    POETRY_NO_INTERACTION=1 \
+    POETRY_VENV_IN_PROJECT=1 \
+    POETRY_CACHE_DIR=/tmp/poetry_cache
+
+# 设置工作目录
+WORKDIR /app
+
+# 安装系统依赖
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    curl \
+    git \
+    libpq-dev \
+    libffi-dev \
+    libssl-dev \
+    pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+
+# 创建应用用户
+RUN groupadd -g ${APP_GID} ${APP_USER} && \
+    useradd -u ${APP_UID} -g ${APP_GID} -m -s /bin/bash ${APP_USER}
+
+# 安装Poetry
+RUN pip install poetry==1.7.1
+
+# ============================================================================
+# 依赖安装阶段
+# ============================================================================
+
+FROM base as dependencies
+
+# 复制依赖文件
+COPY pyproject.toml poetry.lock* ./
+
+# 安装Python依赖
+RUN poetry install --only=main --no-root && rm -rf $POETRY_CACHE_DIR
+
+# ============================================================================
+# 开发环境阶段
+# ============================================================================
+
+FROM dependencies as development
+
+# 安装开发依赖
+RUN poetry install --no-root && rm -rf $POETRY_CACHE_DIR
+
+# 安装开发工具
+RUN pip install \
+    debugpy==1.8.0 \
+    ipython==8.18.1 \
+    jupyter==1.0.0
+
+# 复制源代码
+COPY --chown=${APP_USER}:${APP_USER} . .
+
+# 创建必要目录
+RUN mkdir -p logs data config reports && \
+    chown -R ${APP_USER}:${APP_USER} logs data config reports
+
+# 切换到应用用户
+USER ${APP_USER}
+
+# 暴露端口
+EXPOSE 8000 5678
+
+# 健康检查
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:8000/health || exit 1
+
+# 启动命令
+CMD ["poetry", "run", "uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+# ============================================================================
+# 生产环境阶段
+# ============================================================================
+
+FROM dependencies as production
+
+# 复制源代码
+COPY --chown=${APP_USER}:${APP_USER} src/ ./src/
+COPY --chown=${APP_USER}:${APP_USER} alembic/ ./alembic/
+COPY --chown=${APP_USER}:${APP_USER} alembic.ini ./
+COPY --chown=${APP_USER}:${APP_USER} scripts/ ./scripts/
+
+# 创建必要目录
+RUN mkdir -p logs data config reports && \
+    chown -R ${APP_USER}:${APP_USER} logs data config reports
+
+# 安装生产环境工具
+RUN pip install gunicorn==21.2.0
+
+# 切换到应用用户
+USER ${APP_USER}
+
+# 暴露端口
+EXPOSE 8000
+
+# 健康检查
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:8000/health || exit 1
+
+# 启动脚本
+COPY --chown=${APP_USER}:${APP_USER} docker/entrypoint-api.sh ./entrypoint.sh
+RUN chmod +x ./entrypoint.sh
+
+# 启动命令
+CMD ["./entrypoint.sh"]
+
+# ============================================================================
+# 测试环境阶段
+# ============================================================================
+
+FROM development as testing
+
+# 安装测试依赖
+RUN poetry install --with=test --no-root && rm -rf $POETRY_CACHE_DIR
+
+# 复制测试文件
+COPY --chown=${APP_USER}:${APP_USER} tests/ ./tests/
+COPY --chown=${APP_USER}:${APP_USER} pytest.ini ./
+COPY --chown=${APP_USER}:${APP_USER} run_tests.py ./
+
+# 启动命令
+CMD ["poetry", "run", "python", "run_tests.py", "--all"]
+
+# ============================================================================
+# 构建信息
+# ============================================================================
+
+# 添加构建标签
+LABEL maintainer="Intelligent QA System Team" \
+      version="1.0.0" \
+      description="API Service for Intelligent Document QA System" \
+      org.opencontainers.image.title="Intelligent QA API" \
+      org.opencontainers.image.description="FastAPI-based API service for document question answering" \
+      org.opencontainers.image.version="1.0.0" \
+      org.opencontainers.image.vendor="Intelligent QA System" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.source="https://github.com/your-org/intelligent-qa-system" \
+      org.opencontainers.image.documentation="https://docs.intelligent-qa.com"
